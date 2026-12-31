@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#14201d">
+<title>Cockpit UK</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="app.css">
+</head><body data-mode="walk" data-tab="walk" data-sheet="mid">
+<header id="top"><div><b id="ukT">--:--</b><span>ロンドン <i id="ukD"></i></span></div><div id="wx"></div><div class="r"><b id="jpT">--:--</b><span>日本</span></div></header>
+<main id="map" aria-label="地図"></main>
+<div id="side">
+  <button id="bBack" aria-label="前に見ていた場所へ戻る" disabled><svg viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M4 12h17"/></svg><span>戻る</span></button>
+  <button id="bGps" aria-label="現在地を使う" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 3 7 18-7-5-7 5z"/></svg><span>現在地</span></button>
+  <button id="bFlood" aria-label="浸水想定を重ねる" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 9q2.500-3 5 0t5 0 5 0 5 0M2 16q2.500-3 5 0t5 0 5 0 5 0"/></svg><span>浸水</span></button>
+  <button id="bVoice" aria-label="読み上げ" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9zM18 8q3 4 0 8"/></svg><span>読上げ</span></button>
+</div>
+<div id="hud"><div><b id="spd">--</b><span>mph</span></div><div><b id="hdg">---</b><span id="hdgN">方位</span></div></div>
+<section id="sheet"><button id="grip" aria-label="パネルの高さを変える"><i></i></button><div id="panel" tabindex="-1"></div></section>
+<nav id="nav" aria-label="切り替え">
+  <button data-t="car">クルマ</button><button data-t="walk">徒歩</button><button data-t="train">電車</button><button data-t="air">飛行機</button><button data-t="place">場所</button>
+</nav>
+<div id="toast" role="status"></div>
+<script src="vendor/maplibre-gl.js"></script><script src="data.js"></script><script src="stations.js"></script><script src="app.js"></script>
+</body></html>
