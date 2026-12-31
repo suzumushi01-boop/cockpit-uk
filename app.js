@@ -1,5 +1,5 @@
 'use strict';
-const VER='UK-0.1';
+const VER='UK-0.2';
 const RELAY='https://cockpit-ac.suzumushi03.workers.dev/', TFL='https://api.tfl.gov.uk', EA='https://environment.data.gov.uk';
 const $=i=>document.getElementById(i), U=window.UK, B=document.body;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -28,11 +28,16 @@ function clock(){$('ukT').textContent=fT('Europe/London');$('jpT').textContent=f
 /* ---- 地図 ---- */
 let map=null,night=null,floodOn=LS.g('flood',false),hist=[],lastV=null,lock=false,meMk=null;
 const STY=n=>'https://tiles.openfreemap.org/styles/'+(n?'dark':'liberty');
-function setNight(){const n=!sunUp(view.c[1],view.c[0]);if(n===night)return;night=n;if(map){map.setStyle(STY(n),{diff:false})}}
+const THM=['auto','day','night'],THL={auto:'自動',day:'昼',night:'夜'};let theme=LS.g('theme','auto');if(!THM.includes(theme))theme='auto';
+function wantNight(){return theme==='night'||(theme==='auto'&&!sunUp(view.c[1],view.c[0]))}
+/* 夜の地図を読みやすく：道・字・建物・水を明るめに */
+function brighten(){for(const l of map.getStyle().layers){if(l.source==='ac'||l.source==='line'||l.source==='flood')continue;const sl=l['source-layer'];try{if(l.type==='symbol'&&l.layout&&l.layout['text-field']){map.setPaintProperty(l.id,'text-color','#ebe6d8');map.setPaintProperty(l.id,'text-halo-color','#0b0f0e');map.setPaintProperty(l.id,'text-halo-width',1.4)}else if(l.type==='line'&&sl==='transportation'){map.setPaintProperty(l.id,'line-color','#737c81')}else if(l.type==='line'&&sl==='waterway'){map.setPaintProperty(l.id,'line-color','#3a6283')}else if(l.type==='fill'&&sl==='water'){map.setPaintProperty(l.id,'fill-color','#223a52')}else if(l.type==='fill'&&sl==='building'){map.setPaintProperty(l.id,'fill-color','#2e3436')}else if(l.type==='background'){map.setPaintProperty(l.id,'background-color','#1b1f20')}}catch(e){}}}
+function setNight(){const n=wantNight();if(n===night)return;night=n;if(map){map.setStyle(STY(n),{diff:false})}}
 const FC=f=>({type:'FeatureCollection',features:f||[]});
 let lineGeo=FC(),lineCol='#fff';
 function plane(col){const c=document.createElement('canvas');c.width=c.height=56;const x=c.getContext('2d');x.scale(2.333,2.333);const p=new Path2D('M12 1.500 13.600 4v5.500L22 15v2l-8.400-2.500V20l2.400 1.700V23L12 22l-4 1v-1.300l2.400-1.700v-5.500L2 17v-2l8.400-5.500V4z');x.lineWidth=1.600;x.strokeStyle='#14201d';x.fillStyle=col;x.stroke(p);x.fill(p);return x.getImageData(0,0,56,56)}
 function layers(){
+  if(night)brighten();
   if(!map.hasImage('pl')){map.addImage('pl',plane('#ffffff'),{pixelRatio:2});map.addImage('ph',plane('#f0b840'),{pixelRatio:2})}
   if(!map.getSource('flood'))map.addSource('flood',{type:'raster',tileSize:256,minzoom:8,tiles:[EA+'/spatialdata/flood-map-for-planning-flood-zones/wms?service=WMS&version=1.3.0&request=GetMap&layers=Flood_Zones_2_3_Rivers_and_Sea&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}'],attribution:'© Environment Agency'});
   if(!map.getLayer('flood'))map.addLayer({id:'flood',type:'raster',source:'flood',layout:{visibility:floodOn?'visible':'none'},paint:{'raster-opacity':.5}});
@@ -45,7 +50,7 @@ function layers(){
 }
 function initMap(){
   if(!window.maplibregl){toast('地図の部品を読み込めませんでした');return}
-  try{night=!sunUp(view.c[1],view.c[0]);map=new maplibregl.Map({container:'map',style:STY(night),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0});map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-left')}catch(e){map=null;toast('この端末では地図を表示できません');return}
+  try{night=wantNight();map=new maplibregl.Map({container:'map',style:STY(night),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0});map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-left')}catch(e){map=null;toast('この端末では地図を表示できません');return}
   map.on('style.load',layers);
   map.on('dragstart',()=>{if(follow){follow=false;gpsBtn();toast('追いかけを止めました。現在地ボタンで戻ります')}});
   map.on('moveend',()=>{const c=map.getCenter();view={c:[+c.lng.toFixed(5),+c.lat.toFixed(5)],z:+map.getZoom().toFixed(2)};LS.s('view',view);
@@ -77,6 +82,8 @@ const here=()=>me?[me.la,me.lo]:[view.c[1],view.c[0]];
 
 /* ---- 読み上げ ---- */
 function say(s){if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(s);u.lang='ja-JP';u.rate=1.05;speechSynthesis.speak(u)}
+function thBtn(){const b=$('bTheme');b.querySelector('span').textContent=THL[theme];b.setAttribute('aria-label','地図の明るさ：'+THL[theme]+'。押すと切り替え')}
+$('bTheme').onclick=()=>{theme=THM[(THM.indexOf(theme)+1)%3];LS.s('theme',theme);thBtn();setNight();toast('地図：'+THL[theme]+(theme==='auto'?'（その場所が夜なら暗い地図）':''))};thBtn();
 $('bVoice').onclick=()=>{voice=!voice;$('bVoice').setAttribute('aria-pressed',voice);if(voice){say('読み上げを始めます');loadAir();loadSt()}else if(window.speechSynthesis)speechSynthesis.cancel()};
 
 /* ---- 地下鉄 ---- */
