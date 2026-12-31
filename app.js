@@ -1,5 +1,5 @@
 'use strict';
-const VER='UK-0.2';
+const VER='UK-0.3';
 const RELAY='https://cockpit-ac.suzumushi03.workers.dev/', TFL='https://api.tfl.gov.uk', EA='https://environment.data.gov.uk';
 const $=i=>document.getElementById(i), U=window.UK, B=document.body;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -84,7 +84,16 @@ const here=()=>me?[me.la,me.lo]:[view.c[1],view.c[0]];
 function say(s){if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(s);u.lang='ja-JP';u.rate=1.05;speechSynthesis.speak(u)}
 function thBtn(){const b=$('bTheme');b.querySelector('span').textContent=THL[theme];b.setAttribute('aria-label','地図の明るさ：'+THL[theme]+'。押すと切り替え')}
 $('bTheme').onclick=()=>{theme=THM[(THM.indexOf(theme)+1)%3];LS.s('theme',theme);thBtn();setNight();toast('地図：'+THL[theme]+(theme==='auto'?'（その場所が夜なら暗い地図）':''))};thBtn();
-$('bVoice').onclick=()=>{voice=!voice;$('bVoice').setAttribute('aria-pressed',voice);if(voice){say('読み上げを始めます');loadAir();loadSt()}else if(window.speechSynthesis)speechSynthesis.cancel()};
+function setVoice(v,quiet){voice=v;$('bVoice').setAttribute('aria-pressed',voice);if(voice){if(!quiet)say('読み上げを始めます');loadAir();loadSt()}else{if(window.speechSynthesis)speechSynthesis.cancel();if(radio)radioOff(true)}}
+$('bVoice').onclick=()=>setVoice(!voice);
+/* 飛行機ラジオ（日本版と同じ）：近くの飛行機を読み上げ続ける。聞こえない音をくり返し流して、画面を消しても眠らないようにし、ロック画面の一時停止で止められる */
+let radio=false,rAu=null,rUrl=null;
+function rWav(){if(rUrl)return rUrl;const sr=8000,n=sr*2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let k=0;k<t.length;k++)v.setUint8(o+k,t.charCodeAt(k))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let k=0;k<n;k++)v.setInt16(44+k*2,(k&1)?1:-1,true);return rUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function rPlay(){if(!rAu||!radio)return;const p=rAu.play();if(p&&p.catch)p.catch(()=>{})}
+function radioOn(){if(radio)return;radio=true;if(!rAu){const a=new Audio();a.src=rWav();a.loop=true;a.setAttribute('playsinline','');a.addEventListener('pause',()=>{if(radio)setTimeout(rPlay,800)});rAu=a}rPlay();
+  try{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'飛行機ラジオ',artist:'Cockpit UK',album:'近くの飛行機'});navigator.mediaSession.setActionHandler('pause',()=>radioOff());navigator.mediaSession.setActionHandler('play',()=>radioOn())}}catch(e){}
+  if(!voice)setVoice(true,true);say('飛行機ラジオを始めます。近くの飛行機を読み上げます');airSayAt=0;render()}
+function radioOff(fromVoice){if(!radio)return;radio=false;if(rAu)try{rAu.pause()}catch(e){}try{if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused'}catch(e){}if(!fromVoice)setVoice(false);toast('飛行機ラジオを止めました');render()}
 
 /* ---- 地下鉄 ---- */
 let stT=0,stErr='',stSaid={};
@@ -157,7 +166,7 @@ const P={
     const ks=Object.keys(U.lines).sort((a,b)=>{const w=l=>(fav.includes(l)?0:2)+(st&&st.l[l]&&!good(st.l[l])?0:1);return w(a)-w(b)}),bad=st?ks.filter(l=>st.l[l]&&!good(st.l[l])).length:0;
     const hit=q?ST.filter(s=>s[0].toLowerCase().replace(/['.’]/g,'').includes(q.toLowerCase().replace(/['.’]/g,''))).slice(0,20):[];
     return`<input id="q" type="search" placeholder="駅名で探す（英語）" value="${esc(q)}" autocomplete="off" aria-label="駅名で探す">${q?hit.map(s=>`<button class="row" data-st="${esc(s[0])}"><div class="m">${esc(s[0])}</div>${bars(s[0])}</button>`).join('')||'<p class="s">見つかりません。</p>':`<h2 style="margin-top:10px">${st?bad?`<span class="bad">${bad}路線で乱れ</span>`:'<span class="ok">全路線 平常運転</span>':stErr?'運行状況を取れません':'運行状況を確認中…'}</h2>${stErr?`<p class="bad">${esc(stErr)}${st?'。前回の内容を出しています':''}</p>`:''}${ks.map(l=>{const o=st&&st.l[l];return`<div class="row" style="padding:0"><button class="row" style="border:0" data-line="${l}"><i class="bar" style="background:${U.lines[l][2]}"></i><div class="m">${U.lines[l][1]}<small>${U.lines[l][0]}</small></div><div class="n ${o?good(o)?'ok':'bad':'s'}" style="white-space:normal;max-width:45%">${o?esc(stTxt(o)):'―'}</div></button><button class="star" data-fav="${l}" aria-pressed="${fav.includes(l)}" aria-label="${U.lines[l][1]}をよく使う路線にする">★</button></div>`}).join('')}<p class="s">${st?ago(st.t)+'に取得。':''}★の路線は上に出し、乱れたら読み上げます。</p><p class="s">Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights.</p>`}`},
-  air(){const ch=['いまの場所',...U.airports.map(a=>a[1])];let h=`<div class="chips">${ch.map((c,i)=>`<button data-apt="${i}" aria-pressed="${apt===i}">${c}</button>`).join('')}</div>`;
+  air(){const ch=['いまの場所',...U.airports.map(a=>a[1])];let h=`<button class="btn" data-a="radio" aria-pressed="${radio}" style="width:100%;margin-bottom:8px${radio?';background:var(--amb);color:#1b1608':''}">${radio?'📻 飛行機ラジオ ON（押すと止める）':'📻 飛行機ラジオ（画面を消しても読み上げ）'}</button><div class="chips">${ch.map((c,i)=>`<button data-apt="${i}" aria-pressed="${apt===i}">${c}</button>`).join('')}</div>`;
     if(airErr)h+=`<p class="bad">飛行機を取れません（${esc(airErr)}）。10秒後にもう一度試します。</p>`;if(!air)return h+(airErr?'':'<p class="s">飛行機を探しています…</p>');
     const L=near(),s=L.find(a=>a.x===sel);if(s)h+=`<h2 class="hi">${esc(s.f)} ${esc(al(s.f))}</h2><p>${esc(s.ty)||'機種不明'}<br>高度 ${s.al.toLocaleString()} ft　速度 ${Math.round(s.gs*1.15078)} mph<br>${s.vr>200?'上昇中':s.vr<-200?'降下中':'水平飛行'}　${dir(s.b)}へ ${miTxt(s.d)}</p>`;
     if(apt===1){const r=lhr();h+=r?`<h2>${r.west?'西向き運用':'東向き運用'}（推定）</h2><p class="s">${r.west?'ロンドン市街の上を通って降りてきます。':'西のウィンザー側から降りてきます。'}風に向かって離着陸するため、向きは日によって変わります。</p>${r.q.length?'<h3>着陸の列</h3>'+r.q.slice(0,8).map((a,i)=>acR(a,i+1)).join(''):''}`:'<p class="s">降りてくる機体が見つからず、滑走路の向きを推定できません。</p>'}
@@ -175,7 +184,7 @@ $('panel').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b
   if(d.st)openSt(d.st);else if(d.line){showLine(d.line);$('panel').scrollTop=0}else if(d.fav){fav=fav.includes(d.fav)?fav.filter(x=>x!==d.fav):[...fav,d.fav];LS.s('fav',fav);render()}
   else if(d.go){const[a,o,z]=d.go.split(',').map(Number);fly(a,o,z);flT=0;setTimeout(loadFlood,1500)}else if(d.apt){apt=+d.apt;LS.s('apt',apt);sel=null;air=null;render();if(apt)fly(U.airports[apt-1][2],U.airports[apt-1][3],10);airSoon()}
   else if(d.ac){sel=d.ac;const a=air&&air.a.find(x=>x.x===sel);if(a)fly(a.la,a.lo,11);if(map&&map.getSource('ac'))map.getSource('ac').setData(acGeo());render();$('panel').scrollTop=0}
-  else if(d.a==='tback'){arr=null;lineSel=null;clearTimeout(arT);render()}else if(d.a==='arr')loadArr();else if(d.a==='coords'){loadCoords();render()}};
+  else if(d.a==='radio'){radio?radioOff():radioOn()}else if(d.a==='tback'){arr=null;lineSel=null;clearTimeout(arT);render()}else if(d.a==='arr')loadArr();else if(d.a==='coords'){loadCoords();render()}};
 $('grip').onclick=()=>{B.dataset.sheet={low:'mid',mid:'high',high:'low'}[B.dataset.sheet]};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();if(tab==='air'||voice)loadAir();if(tab==='train'){loadSt();if(arr)loadArr()}}});
 $('bFlood').setAttribute('aria-pressed',floodOn);st=LS.g('st',null);
