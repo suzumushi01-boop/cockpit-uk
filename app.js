@@ -1,5 +1,5 @@
 'use strict';
-const VER='UK-0.7';
+const VER='UK-0.7.1';
 const RELAY='https://cockpit-ac.suzumushi03.workers.dev/', TFL='https://api.tfl.gov.uk', EA='https://environment.data.gov.uk';
 const $=i=>document.getElementById(i), U=window.UK, B=document.body;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -55,7 +55,7 @@ function initMap(){
   if(!window.maplibregl){toast('地図の部品を読み込めませんでした');return}
   maplibregl.addProtocol('ukflood',floodTile);
   try{night=wantNight();map=new maplibregl.Map({container:'map',style:STY(night),center:view.c,zoom:view.z,attributionControl:false,maxPitch:0});map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-left')}catch(e){map=null;toast('この端末では地図を表示できません');return}
-  map.on('style.load',layers);
+  map.on('style.load',layers);map.on('dragstart',()=>{airRef=null});
   map.on('dragstart',()=>{if(follow){follow=false;gpsBtn();toast('追いかけを止めました。現在地ボタンで戻ります')}});
   map.on('moveend',()=>{const c=map.getCenter();view={c:[+c.lng.toFixed(5),+c.lat.toFixed(5)],z:+map.getZoom().toFixed(2)};LS.s('view',view);
     if(!follow&&!lock){if(lastV&&dist(lastV.c[1],lastV.c[0],view.c[1],view.c[0])>.4){hist.push(lastV);if(hist.length>30)hist.shift();$('bBack').disabled=false}lastV=view}lock=false;setNight();if(tab==='air'||voice)airSoon()});
@@ -134,7 +134,9 @@ async function loadArr(){clearTimeout(arT);if(!arr)return;const n=arr.n;const rs
 /* ---- 飛行機 ---- */
 const HI=/^(JAL|ANA|BAW|SHT)/;
 let airT=null,airBusy=false,airSaid={},airSayAt=0;
-const airC=()=>apt?[U.airports[apt-1][2],U.airports[apt-1][3]]:here();
+/* 眺めるモードで便を選ぶと地図がその便へ動くので、距離は選ぶ前の地図の中心から測る（指で地図を動かすと解除） */
+let airRef=null;
+const airC=()=>apt?[U.airports[apt-1][2],U.airports[apt-1][3]]:(!me&&airRef)?airRef:here();
 function airSoon(){clearTimeout(airT);airT=setTimeout(loadAir,700)}
 async function loadAir(){clearTimeout(airT);if(airBusy)return;if(tab!=='air'&&!voice)return;if(document.hidden&&!voice){airT=setTimeout(loadAir,10000);return}airBusy=true;const[la,lo]=airC();
   try{const j=await getJ(`${RELAY}?lat=${la.toFixed(1)}&lon=${lo.toFixed(1)}&nm=40`,15000);if(j.error)throw new Error('提供元が応答なし');
@@ -224,8 +226,8 @@ $('wx').onclick=()=>setTab('wx');
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
 $('panel').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.wxp){wxPl=+d.wxp;LS.s('wxPl',wxPl);wxPos=null;loadTrend();render()}else if(d.a==='wx')loadTrend(true);else if(d.st)openSt(d.st);else if(d.line){showLine(d.line);$('panel').scrollTop=0}else if(d.fav){fav=fav.includes(d.fav)?fav.filter(x=>x!==d.fav):[...fav,d.fav];LS.s('fav',fav);render()}
-  else if(d.go){const[a,o,z]=d.go.split(',').map(Number);fly(a,o,z);flT=0;setTimeout(loadFlood,1500)}else if(d.apt){apt=+d.apt;LS.s('apt',apt);sel=null;air=null;render();if(apt)fly(U.airports[apt-1][2],U.airports[apt-1][3],10);airSoon()}
-  else if(d.ac){sel=d.ac;const a=air&&air.a.find(x=>x.x===sel);if(a)fly(a.la,a.lo,11);acDraw();render();$('panel').scrollTop=0}
+  else if(d.go){const[a,o,z]=d.go.split(',').map(Number);fly(a,o,z);flT=0;setTimeout(loadFlood,1500)}else if(d.apt){apt=+d.apt;airRef=null;LS.s('apt',apt);sel=null;air=null;render();if(apt)fly(U.airports[apt-1][2],U.airports[apt-1][3],10);airSoon()}
+  else if(d.ac){if(!apt&&!me&&!airRef)airRef=here();sel=d.ac;const a=air&&air.a.find(x=>x.x===sel);if(a)fly(a.la,a.lo,11);acDraw();render();$('panel').scrollTop=0}
   else if(d.a==='radio'){radio?radioOff():radioOn()}else if(d.a==='acv'){const k=Object.keys(ACV);acv=k[(k.indexOf(acv)+1)%k.length];LS.s('acv',acv);phSaid={};render();toast('飛行機の読み上げ：'+ACV[acv].n)}else if(d.a==='tback'){arr=null;lineSel=null;clearTimeout(arT);render()}else if(d.a==='arr')loadArr();else if(d.a==='coords'){loadCoords();render()}};
 $('grip').onclick=()=>{B.dataset.sheet={low:'mid',mid:'high',high:'low'}[B.dataset.sheet]};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();if(tab==='wx')loadTrend();if(tab==='air'||voice)loadAir();if(tab==='train'){loadSt();if(arr)loadArr()}}});
