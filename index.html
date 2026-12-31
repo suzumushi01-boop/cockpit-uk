@@ -5,7 +5,7 @@
 <title>Cockpit UK</title>
 <link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="app.css">
 </head><body data-mode="walk" data-tab="walk" data-sheet="mid">
-<header id="top"><div><b id="ukT">--:--</b><span>ロンドン <i id="ukD"></i></span></div><div id="wx"></div><div class="r"><b id="jpT">--:--</b><span>日本</span></div></header>
+<header id="top"><div><b id="ukT">--:--</b><span>ロンドン <i id="ukD"></i></span></div><button id="wx" aria-label="天気の推移を開く"></button><div class="r"><b id="jpT">--:--</b><span>日本</span></div></header>
 <main id="map" aria-label="地図"></main>
 <div id="side">
   <button id="bBack" aria-label="前に見ていた場所へ戻る" disabled><svg viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M4 12h17"/></svg><span>戻る</span></button>
@@ -17,8 +17,8 @@
 <div id="hud"><div><b id="spd">--</b><span>mph</span></div><div><b id="hdg">---</b><span id="hdgN">方位</span></div></div>
 <section id="sheet"><button id="grip" aria-label="パネルの高さを変える"><i></i></button><div id="panel" tabindex="-1"></div></section>
 <nav id="nav" aria-label="切り替え">
-  <button data-t="car">クルマ</button><button data-t="walk">徒歩</button><button data-t="train">電車</button><button data-t="air">飛行機</button><button data-t="place">場所</button>
+  <button data-t="car">クルマ</button><button data-t="walk">徒歩</button><button data-t="train">電車</button><button data-t="air">飛行機</button><button data-t="wx">天気</button><button data-t="place">場所</button>
 </nav>
 <div id="toast" role="status"></div>
-<script src="vendor/maplibre-gl.js"></script><script src="data.js"></script><script src="stations.js"></script><script src="app.js"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="data.js"></script><script src="stations.js"></script><script src="app.js"></script><script src="wx.js"></script><script>start()</script>
 </body></html>
